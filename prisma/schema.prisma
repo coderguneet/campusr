@@ -1,0 +1,144 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  name          String?
+  createdAt     DateTime  @default(now())
+
+  savedColleges SavedCollege[]
+  savedCompares SavedComparison[]
+  reviews       Review[]
+}
+
+model College {
+  id          String      @id @default(cuid())
+  name        String
+  slug        String      @unique
+  location    String
+  city        String
+  state       String
+  type        CollegeType
+  rating      Float       @default(0)
+  reviewCount Int         @default(0)
+  logoUrl     String?
+  bannerUrl   String?
+  established Int?
+  description String?
+  website     String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  courses      Course[]
+  placements   PlacementStat[]
+  reviews      Review[]
+  savedBy      SavedCollege[]
+  compareSlots CompareSlot[]
+
+  @@index([city])
+  @@index([state])
+  @@index([type])
+  @@index([rating])
+}
+
+enum CollegeType {
+  GOVERNMENT
+  PRIVATE
+  DEEMED
+}
+
+model Course {
+  id          String  @id @default(cuid())
+  collegeId   String
+  name        String
+  degree      String
+  duration    Int
+  feesPerYear Int
+  totalFees   Int
+  seats       Int?
+  eligibility String?
+
+  college College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@index([collegeId])
+  @@index([degree])
+}
+
+model PlacementStat {
+  id                String  @id @default(cuid())
+  collegeId         String
+  year              Int
+  avgPackageLPA     Float
+  highestPackageLPA Float
+  placementRate     Float
+  topRecruiters     String[]
+
+  college College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@unique([collegeId, year])
+  @@index([collegeId])
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  collegeId String
+  userId    String
+  rating    Float
+  title     String
+  body      String
+  pros      String?
+  cons      String?
+  createdAt DateTime @default(now())
+
+  college College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id])
+
+  @@index([collegeId])
+  @@index([userId])
+}
+
+model SavedCollege {
+  id        String   @id @default(cuid())
+  userId    String
+  collegeId String
+  savedAt   DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  college College @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, collegeId])
+  @@index([userId])
+}
+
+model SavedComparison {
+  id        String   @id @default(cuid())
+  userId    String
+  label     String?
+  createdAt DateTime @default(now())
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slots CompareSlot[]
+
+  @@index([userId])
+}
+
+model CompareSlot {
+  id           String @id @default(cuid())
+  comparisonId String
+  collegeId    String
+  position     Int
+
+  comparison SavedComparison @relation(fields: [comparisonId], references: [id], onDelete: Cascade)
+  college    College         @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+
+  @@unique([comparisonId, position])
+  @@unique([comparisonId, collegeId])
+}
